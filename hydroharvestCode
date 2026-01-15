@@ -1,0 +1,83 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+// I2C LCD address
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Pin definitions
+const int phPin = A1;
+const int relayPin = 7;
+
+// Timing variables
+unsigned long lastDisplayTime = 0;
+unsigned long lastMotorTime = 0;
+
+const unsigned long displayInterval = 5000;     // 5 seconds
+const unsigned long motorInterval = 180000;     // 3 minutes
+
+bool showPH = true;
+float phValue = 0.0;
+
+void setup() {
+  pinMode(relayPin, OUTPUT);
+
+  // Motor OFF initially
+  digitalWrite(relayPin, LOW);   // Change to HIGH if relay is LOW-triggered
+
+  lcd.init();
+  lcd.backlight();
+
+  // Welcome screen
+  lcd.clear();
+  lcd.setCursor(3, 0);
+  lcd.print("WELCOME");
+  lcd.setCursor(1, 1);
+  lcd.print("pH MONITOR");
+  delay(3000);
+  lcd.clear();
+}
+
+void loop() {
+  unsigned long currentTime = millis();
+
+  // -------- DISPLAY UPDATE EVERY 5 SECONDS --------
+  if (currentTime - lastDisplayTime >= displayInterval) {
+    lastDisplayTime = currentTime;
+    lcd.clear();
+
+    if (showPH) {
+      lcd.setCursor(0, 0);
+      lcd.print("pH Value:");
+      lcd.setCursor(0, 1);
+      lcd.print(phValue, 2);
+    } else {
+      lcd.setCursor(0, 0);
+      lcd.print("Motor Status:");
+      lcd.setCursor(0, 1);
+      lcd.print("ON");
+    }
+
+    showPH = !showPH;
+  }
+
+  // -------- MOTOR & pH READ EVERY 3 MINUTES --------
+  if (currentTime - lastMotorTime >= motorInterval) {
+    lastMotorTime = currentTime;
+
+    // Read pH sensor
+    int sensorValue = analogRead(phPin);
+    float voltage = sensorValue * (5.0 / 1023.0);
+
+    // Approximate pH conversion (needs calibration)
+    phValue = 3.5 * voltage;
+
+    // Turn motor ON
+    digitalWrite(relayPin, HIGH);   // Change to LOW if relay is LOW-triggered
+
+    // Motor ON duration
+    delay(10000);   // 10 seconds
+
+    // Turn motor OFF
+    digitalWrite(relayPin, LOW);
+  }
+}
